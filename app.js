@@ -1,4 +1,4 @@
-/* JHP QA 도구 v1 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
+/* JHP QA 도구 v1.1 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
 (function () {
   'use strict';
   var C = window.QACore;

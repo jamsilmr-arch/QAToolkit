@@ -250,4 +250,34 @@ check('TC 생성 상한 없음: 500건 초과 입력 전부 생성', () => {
   assert.strictEqual(C.MAX_CASES, undefined);
 });
 
+check('TC 문체: 실제 양식 규칙(명사 종결 Step, 명사구 Expected, 상태 명사구 사전조건)', () => {
+  const spec = ['- 테마를 등록할 수 있다. 이름은 필수이며 최대 20자까지 입력 가능하다.',
+    '- 등록된 테마를 삭제할 수 있다.', '- 목록을 정렬할 수 있다.',
+    '- 배너가 노출된다.', '- 파일을 업로드할 수 있다.', '- 권한 없는 계정은 접근할 수 없다.'].join('\n');
+  const out = C.generateTCs(spec, {});
+  assert.ok(out.rows.length >= 8);
+  out.rows.forEach(r => {
+    // Step: 번호 목록, "~한다" 문장체 없음 (기획서 원문 인용 줄 제외)
+    r.step.split('\n').forEach((l, i) => {
+      assert.ok(l.startsWith((i + 1) + '. '), 'Step 번호: ' + l);
+      assert.ok(!/한다$|선택한다|확인한다|진입한다/.test(l), 'Step 문장체 잔존: ' + l);
+    });
+    // Expected: "- " 명사구, "~된다" 없음 (원문 인용 줄 제외)
+    r.expected.split('\n').forEach(l => {
+      if (l.includes('기획서 요구사항 반영 상태:')) return;
+      assert.ok(/^- |^  > /.test(l), 'Expected 접두: ' + l);
+      assert.ok(!/된다|이다$/.test(l), 'Expected 문장체 잔존: ' + l);
+    });
+    // Pre-Conditions: 번호 목록 + 상태 명사구
+    assert.ok(/^1\. /.test(r.pre), '사전조건 번호: ' + r.pre);
+    assert.ok(!/상태$|진입$/.test(r.pre.split('\n')[0]) === false, '사전조건 명사구: ' + r.pre);
+    // 검증대상: 짧은 케이스 종류만
+    assert.ok(r.target.length <= 15 && !r.target.includes(' - '), '검증대상: ' + r.target);
+  });
+  const reg = out.rows.find(r => r.target === '정상 등록');
+  assert.strictEqual(reg.step, '1. 등록 화면 진입\n2. 필수 항목 유효값 입력\n3. [등록] 탭');
+  assert.ok(reg.expected.startsWith('- 입력값 그대로 등록 완료'));
+  assert.strictEqual(reg.pre, '1. 로그인 상태\n2. 등록 대상 화면 진입');
+});
+
 console.log('\n총 ' + passed + '개 테스트 통과');
