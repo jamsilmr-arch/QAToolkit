@@ -418,7 +418,6 @@
     lastTCs = result.rows;
     $('tcSummary').textContent = result.rows.length
       ? '요구사항 ' + result.requirementCount + '건에서 TC ' + result.rows.length + '건을 생성했습니다.' +
-        (result.truncated ? ' (최대 500건 상한에 도달해 일부가 잘렸습니다)' : '') +
         ' 붙여넣기 전에 기존 TC와 중복 대조하세요.'
       : '생성된 TC가 없습니다. 기획서 텍스트를 입력하세요.';
     $('ambiguousBox').innerHTML = result.ambiguous.length

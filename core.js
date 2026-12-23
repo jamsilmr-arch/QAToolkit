@@ -502,8 +502,6 @@
     ]; } }
   ];
 
-  var MAX_CASES = 500; // 임의 상한 (UI 공개)
-
   function generateTCs(text, opts) {
     opts = opts || {};
     var parsed = splitRequirements(text);
@@ -523,7 +521,7 @@
       }
       caseList.forEach(function (c) {
         var key = req.text + '|' + c.label + '|' + c.kind;
-        if (seen[key] || rows.length >= MAX_CASES) return;
+        if (seen[key]) return;
         seen[key] = 1;
         rows.push({
           priority: c.p,
@@ -541,8 +539,7 @@
       });
     });
     rows.forEach(function (r, i) { r.no = i + 1; });
-    return { rows: rows, ambiguous: parsed.ambiguous, requirementCount: parsed.requirements.length,
-             truncated: rows.length >= MAX_CASES };
+    return { rows: rows, ambiguous: parsed.ambiguous, requirementCount: parsed.requirements.length };
   }
 
   var DEFAULT_RESULT_COLS = ['APP_And', 'APP_iOS', 'Chrome', 'Safari', '삼성인터넷'];
@@ -605,6 +602,6 @@
     buildReport: buildReport, analyzeSheetGrid: analyzeSheetGrid, analyzeWorkbook: analyzeWorkbook,
     REPORT_TITLES: REPORT_TITLES, splitRequirements: splitRequirements, generateTCs: generateTCs,
     tcsToTSV: tcsToTSV, tcHeaders: tcHeaders, tcSubHeaders: tcSubHeaders, tcRowCells: tcRowCells,
-    TC_HEADERS: TC_HEADERS, DEFAULT_RESULT_COLS: DEFAULT_RESULT_COLS, MAX_CASES: MAX_CASES
+    TC_HEADERS: TC_HEADERS, DEFAULT_RESULT_COLS: DEFAULT_RESULT_COLS
   };
 });

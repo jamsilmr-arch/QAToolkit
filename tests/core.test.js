@@ -241,4 +241,13 @@ check('웹 전용: PWA 요소 없음, SheetJS 번들+라이선스 존재', () =>
   assert.ok(!files.some(f => /^inspect/.test(f) && !f.endsWith('.py') === false && false));
 });
 
+check('TC 생성 상한 없음: 500건 초과 입력 전부 생성', () => {
+  const lines = [];
+  for (let i = 1; i <= 300; i++) lines.push('- 항목' + i + '을 등록할 수 있다.');
+  const out = C.generateTCs(lines.join('\n'), {});
+  assert.ok(out.rows.length > 500, '생성 건수 ' + out.rows.length);
+  assert.strictEqual(out.truncated, undefined);
+  assert.strictEqual(C.MAX_CASES, undefined);
+});
+
 console.log('\n총 ' + passed + '개 테스트 통과');
