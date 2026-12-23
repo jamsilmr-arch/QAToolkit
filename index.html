@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JHP QA 도구</title>
+<meta name="description" content="TC xlsx 수행률 자동 집계 + 보고 문장 생성, 기획서 텍스트를 TC 초안 TSV로 변환하는 개인 QA 도구. 데이터는 이 브라우저 안에서만 처리됩니다.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div>
+      <h1>JHP QA 도구</h1>
+      <p class="sub">수행률 집계 · 보고 생성 · TC 초안</p>
+    </div>
+    <span class="version" id="versionLabel">v1</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="privacy">회사 데이터는 서버로 전송되지 않습니다. xlsx 파일은 이 브라우저 안에서만 읽고, 입력값은 이 기기(localStorage)에만 저장됩니다. 업로드한 파일 자체는 저장하지 않습니다.</p>
+
+  <nav class="tabs" aria-label="기능 선택">
+    <button type="button" class="tab is-active" id="tabProgress" data-tab="progress">수행률 + 보고</button>
+    <button type="button" class="tab" id="tabTc" data-tab="tc">기획서 → TC 초안</button>
+  </nav>
+
+  <!-- 기능 1 -->
+  <section id="panelProgress">
+    <h2>TC xlsx 수행률 집계</h2>
+    <div class="card">
+      <label class="block">TC 파일 (.xlsx)
+        <input type="file" id="xlsxFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet">
+      </label>
+      <p class="hint">History / Summary / 리뷰 탭은 제외하고 나머지 탭을 자동 인식합니다. 헤더 5~6행, 데이터 7행부터인 실제 양식 기준이며, 탭마다 Result 열 수가 달라도 됩니다.
+        계산식: TOTAL = 실제 TC 행수 × 결과 열 수, COVERAGE = PASS+FAIL, 수행률 = (PASS+FAIL+N/A)/TOTAL, 성공률 = PASS/COVERAGE, 결함률 = FAIL/COVERAGE.</p>
+      <p class="hint" id="xlsxStatus">아직 파일을 올리지 않았습니다.</p>
+      <div id="summaryWarnings"></div>
+      <div id="sheetList"></div>
+      <div class="stats-line" id="xlsxTotal"></div>
+    </div>
+
+    <details class="card">
+      <summary>보조 입력: TSV 붙여넣기 / 수동 입력</summary>
+      <div class="row-between" style="margin-top:12px">
+        <h3>스코프</h3>
+        <button type="button" class="btn" id="addScopeBtn">+ 스코프 추가</button>
+      </div>
+      <p class="hint">TC 시트에서 No 열과 결과 열을 포함해 복사한 뒤 붙여넣거나, 숫자를 직접 넣으세요. No가 숫자인 행만 TC 행으로 셉니다.</p>
+      <div id="scopeList"></div>
+      <div class="stats-line" id="totalStats"></div>
+    </details>
+
+    <div class="card">
+      <h3>보고 문장 생성</h3>
+      <fieldset class="choice-group">
+        <legend>근거 유형</legend>
+        <label><input type="radio" name="evidence" value="tc" checked> TC 있음</label>
+        <label><input type="radio" name="evidence" value="cl"> 체크리스트(CL) 있음</label>
+        <label><input type="radio" name="evidence" value="none"> 둘 다 없음</label>
+      </fieldset>
+      <p class="hint">TC나 CL이 있으면 마지막에 링크 안내 줄이 들어가고, 둘 다 없으면 생략됩니다. TC도 CL도 없는 경우(둘 다 없음)에는 <strong>확인 내용이 필수</strong>입니다.</p>
+      <div class="grid2">
+        <label>보고 유형
+          <select id="reportType">
+            <option value="qa">QA서버 검증 완료</option>
+            <option value="stg">STG 서버 검증 완료</option>
+            <option value="prd">운영 모니터링 완료</option>
+          </select></label>
+        <label>테스트 환경 <input type="text" id="reportEnv" placeholder="예: QA1 / STG / PRD"></label>
+      </div>
+      <label class="block">멘션 대상 (선택, Slack에서 고른 멘션 텍스트를 그대로 붙여넣기)
+        <input type="text" id="reportMention" placeholder="예: @담당자님 님,"></label>
+
+      <fieldset class="choice-group">
+        <legend>APP 플랫폼 (보고에 넣을 것만 켜기)</legend>
+        <div class="platform-row">
+          <label><input type="checkbox" id="pfAndroidOn" checked> Android</label>
+          <input type="text" id="pfAndroidVersion" placeholder="버전 또는 마켓버전">
+        </div>
+        <div class="platform-row">
+          <label><input type="checkbox" id="pfIosOn" checked> iOS</label>
+          <input type="text" id="pfIosVersion" placeholder="버전 또는 마켓버전">
+        </div>
+        <div class="platform-row">
+          <label><input type="checkbox" id="pfMwOn" checked> MW</label>
+          <input type="text" id="pfMwText" value="Chrome, Safari, 삼성인터넷">
+        </div>
+      </fieldset>
+      <p class="hint">버전은 선택한 탭의 Result 열 이름에서 자동 추출해 채웁니다. 직접 수정하면 자동 채우기가 그 칸을 덮어쓰지 않습니다.</p>
+
+      <div class="grid2">
+        <label>defect 총건수 <input type="number" min="0" id="defectTotal" placeholder="예: 4"></label>
+        <label class="check-label"><input type="checkbox" id="hasRemaining"> 잔여 이슈 있음</label>
+        <label id="defectRemainingWrap" hidden>잔여 건수 <input type="number" min="0" id="defectRemaining" placeholder="예: 3"></label>
+      </div>
+      <div id="remainingCandidates"></div>
+      <label class="block" id="remainingManualWrap" hidden>잔여 이슈 목록 (한 줄에 하나, 후보 체크와 합쳐짐)
+        <textarea id="remainingManual" rows="3" placeholder="이슈번호 제목 (상태)"></textarea></label>
+
+      <label class="block">특이사항 (한 줄에 하나, 비우면 "특이사항 : 없음")
+        <textarea id="reportNotes" rows="3" placeholder="예: 검증제외 > 이슈번호 (관련 스레드)"></textarea></label>
+      <label class="block"><span id="checksLabel">확인 내용 (한 줄에 하나)</span>
+        <textarea id="reportChecks" rows="3" placeholder="예: 이슈번호 : 확인한 내용"></textarea></label>
+      <label class="block" id="clUrlWrap">링크 URL (TC/CL 공통, 마지막 안내 줄의 CL 링크)
+        <input type="text" id="clUrl" placeholder="https://..."></label>
+
+      <div class="row-gap">
+        <button type="button" class="btn primary" id="buildReportBtn">보고 문장 생성</button>
+        <button type="button" class="btn" id="copyReportBtn">Slack용으로 복사</button>
+      </div>
+      <p class="hint" id="reportPlaceholders"></p>
+      <div id="reportWarnings"></div>
+      <textarea id="reportOutput" rows="16" readonly placeholder="생성된 보고 문장이 여기에 표시됩니다. 안 채운 값은 [대괄호]로 남고, 멘션은 비우면 줄 자체가 빠집니다."></textarea>
+    </div>
+  </section>
+
+  <!-- 기능 2 -->
+  <section id="panelTc" hidden>
+    <h2>기획서 → TC 초안</h2>
+    <p class="warn-box"><strong>규칙 기반 초안입니다. 검토가 필요합니다.</strong>
+      서버/AI 없이 키워드 패턴(등록/수정/삭제/검색/정렬/필터/노출/제한/중복/필수/에러/상태/권한/파일)으로 케이스를 파생합니다.
+      패턴이 없는 요구사항은 기본 정상 동작 1건만 만듭니다. 붙여넣기 전에 기존 TC와 중복 대조하세요.</p>
+    <details class="rules">
+      <summary>임의로 정한 규칙 보기</summary>
+      <ul>
+        <li>기본 열: No / Component / Category1~3 / 검증대상(항상 포함) / Pre-Conditions / Step / Expected Result / Test Data / Result / Issue No. / Comments / TC 작성자 / TC 수행자. Priority는 기본 제외, 켜면 No 다음에 추가됩니다.</li>
+        <li>Priority 값: <strong>P1</strong> 등록·수정·삭제·필수 누락·중복·경계 초과·에러·상태 변경·권한 차단 /
+          <strong>P2</strong> 검색·정렬·필터·노출·경계값 이내·파일·기본 동작 / <strong>P3</strong> 취소·결과 없음·초기화</li>
+        <li>제목 줄(#, [제목], ■, 30자 이하이고 콜론으로 끝나는 줄)은 Category2로, 패턴 라벨은 Category3로 들어갑니다.</li>
+        <li>4자 미만 줄은 요구사항에서 제외하고, 최대 500건까지만 생성합니다.</li>
+        <li>Expected Result는 상세 서술을 유지하고 '-'와 '&gt;'로 계층을 구분합니다. 기획서 원문을 함께 넣어 판단 근거를 남깁니다.</li>
+        <li>Result 열 기본값은 APP_And, APP_iOS, Chrome, Safari, 삼성인터넷 5개입니다. 탭 양식에 맞게 바꿀 수 있습니다.</li>
+      </ul>
+    </details>
+    <div class="grid2">
+      <label>Component 기본값 <input type="text" id="tcComponent" placeholder="예: 올리브베러"></label>
+      <label>Category1 기본값 <input type="text" id="tcCategory1" placeholder="예: 진입점"></label>
+      <label>TC 작성자 <input type="text" id="tcWriter" placeholder="이름"></label>
+      <label>TC 수행자 <input type="text" id="tcExecutor" placeholder="이름"></label>
+    </div>
+    <label class="block">Result 열 이름 (쉼표로 구분)
+      <input type="text" id="tcResultCols" value="APP_And, APP_iOS, Chrome, Safari, 삼성인터넷"></label>
+    <div class="grid2">
+      <label class="check-label"><input type="checkbox" id="tcPriority"> Priority 열 추가 (특별한 경우만)</label>
+      <label>복사 방식
+        <select id="tcPasteMode">
+          <option value="keepNo">No 제외하고 복사 — 시트 C7에 붙여넣기 (No 자동수식 유지)</option>
+          <option value="data">헤더 없이 복사 — 시트 B7에 붙여넣기 (No 포함, 자동수식 덮어씀 주의)</option>
+          <option value="full">헤더 2단 포함 복사 — 새 시트 A1에 붙여넣기</option>
+        </select></label>
+    </div>
+    <p class="hint" id="pasteModeHint"></p>
+    <label class="block">기획서 텍스트
+      <textarea id="specText" rows="14" placeholder="기획서 내용을 붙여넣으세요. 제목/불릿 단위로 요구사항을 분리합니다."></textarea></label>
+    <div class="row-gap">
+      <button type="button" class="btn primary" id="generateTcBtn">TC 초안 생성</button>
+      <button type="button" class="btn" id="copyTcBtn">TSV 복사</button>
+      <button type="button" class="btn" id="downloadTcBtn">TSV 파일 다운로드</button>
+    </div>
+    <p class="hint" id="tcSummary"></p>
+    <div id="ambiguousBox"></div>
+    <div class="table-scroll" id="tcPreview"></div>
+  </section>
+
+  <footer class="footer">
+    <button type="button" class="btn danger" id="clearAllBtn">저장된 입력 전체 삭제</button>
+    <p class="hint">JHP QA 도구 v1 · 정적 웹페이지 · xlsx 파싱 라이브러리 SheetJS(Apache-2.0)를 번들해 외부 CDN 없이 동작합니다.</p>
+  </footer>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vendor/xlsx.full.min.js?v=1"></script>
+<script src="core.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
