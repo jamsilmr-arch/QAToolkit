@@ -280,4 +280,23 @@ check('TC 문체: 실제 양식 규칙(명사 종결 Step, 명사구 Expected, �
   assert.strictEqual(reg.pre, '1. 로그인 상태\n2. 등록 대상 화면 진입');
 });
 
+check('버전 비교: 숫자 단위 비교와 v 접두 처리', () => {
+  assert.strictEqual(C.compareVersions('v1.2', 'v1.1'), 1);
+  assert.strictEqual(C.compareVersions('v1.10', 'v1.2'), 1);
+  assert.strictEqual(C.compareVersions('1.2', 'v1.2.0'), 0);
+  assert.strictEqual(C.compareVersions('v1.1', 'v1.2'), -1);
+  assert.strictEqual(C.compareVersions('v2', 'v1.9.9'), 1);
+});
+
+check('버전 단일 출처: core·version.json·index.html 표시 일치', () => {
+  const root = path.join(__dirname, '..');
+  const vj = JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8'));
+  assert.strictEqual(vj.version, C.APP_VERSION);
+  const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  assert.ok(html.includes('id="versionLabel">' + C.APP_VERSION + '<'), '헤더 버전 표시');
+  assert.ok(html.includes('id="footerVersion">' + C.APP_VERSION + '<'), '푸터 버전 표시');
+  assert.ok(html.includes('id="checkUpdateBtn"'), '업데이트 확인 버튼');
+  assert.ok(!/serviceWorker|manifest/.test(html), 'PWA 요소 없음');
+});
+
 console.log('\n총 ' + passed + '개 테스트 통과');

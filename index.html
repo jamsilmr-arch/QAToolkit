@@ -15,7 +15,12 @@
       <h1>JHP QA 도구</h1>
       <p class="sub">수행률 집계 · 보고 생성 · TC 초안</p>
     </div>
-    <span class="version" id="versionLabel">v1.1</span>
+    <div class="version-box">
+      <span class="version" id="versionLabel">v1.2</span>
+      <button type="button" class="btn small" id="checkUpdateBtn">업데이트 확인</button>
+      <span class="update-status" id="updateStatus" role="status" aria-live="polite"></span>
+      <button type="button" class="btn small primary" id="applyUpdateBtn" hidden>지금 업데이트</button>
+    </div>
   </div>
 </header>
 
@@ -168,13 +173,13 @@
 
   <footer class="footer">
     <button type="button" class="btn danger" id="clearAllBtn">저장된 입력 전체 삭제</button>
-    <p class="hint">JHP QA 도구 v1.1 · 정적 웹페이지 · xlsx 파싱 라이브러리 SheetJS(Apache-2.0)를 번들해 외부 CDN 없이 동작합니다.</p>
+    <p class="hint">JHP QA 도구 <span id="footerVersion">v1.2</span> · 정적 웹페이지 · xlsx 파싱 라이브러리 SheetJS(Apache-2.0)를 번들해 외부 CDN 없이 동작합니다.</p>
   </footer>
 </main>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vendor/xlsx.full.min.js?v=1"></script>
-<script src="core.js?v=1.1"></script>
-<script src="app.js?v=1.1"></script>
+<script src="core.js?v=1.2"></script>
+<script src="app.js?v=1.2"></script>
 </body>
 </html>

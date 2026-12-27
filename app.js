@@ -1,4 +1,4 @@
-/* JHP QA 도구 v1.1 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
+/* JHP QA 도구 v1.2 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
 (function () {
   'use strict';
   var C = window.QACore;
@@ -478,6 +478,43 @@
     renderSheets(); renderScopes(); syncReportUI();
     toast('저장된 입력을 모두 삭제했습니다.');
   });
+
+  /* ---------- 업데이트 확인 (웹 전용: service worker 없음, version.json 비교) ---------- */
+  var latestVersion = null;
+  $('versionLabel').textContent = C.APP_VERSION;
+  $('footerVersion').textContent = C.APP_VERSION;
+  function checkUpdate(manual) {
+    var status = $('updateStatus'), applyBtn = $('applyUpdateBtn');
+    if (manual) status.textContent = '확인 중…';
+    return fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        latestVersion = data && data.version ? String(data.version) : null;
+        if (!latestVersion) throw new Error('version 없음');
+        if (C.compareVersions(latestVersion, C.APP_VERSION) > 0) {
+          status.textContent = '새 버전 ' + latestVersion + '가 있습니다';
+          applyBtn.hidden = false;
+        } else {
+          applyBtn.hidden = true;
+          if (manual) status.textContent = '최신 버전입니다';
+        }
+      })
+      .catch(function () {
+        applyBtn.hidden = true;
+        if (manual) status.textContent = '업데이트 확인에 실패했습니다. 네트워크를 확인하고 다시 시도하세요.';
+      });
+  }
+  $('checkUpdateBtn').addEventListener('click', function () { checkUpdate(true); });
+  $('applyUpdateBtn').addEventListener('click', function () {
+    var url = new URL(window.location.href);
+    url.searchParams.set('v', latestVersion || '');
+    url.searchParams.set('t', String(Date.now()));
+    window.location.replace(url.toString());
+  });
+  checkUpdate(false);
 
   renderSheets();
   renderScopes();
