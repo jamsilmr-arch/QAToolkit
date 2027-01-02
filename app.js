@@ -1,4 +1,4 @@
-/* JHP QA 도구 v1.2 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
+/* JHP QA 도구 v1.3 - 정적 웹페이지, 데이터는 브라우저 안에서만 처리 */
 (function () {
   'use strict';
   var C = window.QACore;
@@ -479,10 +479,33 @@
     toast('저장된 입력을 모두 삭제했습니다.');
   });
 
-  /* ---------- 업데이트 확인 (웹 전용: service worker 없음, version.json 비교) ---------- */
+  /* ---------- 업데이트 확인 (웹 전용: service worker 없음, version.json 비교)
+     새 버전 감지 시 강제 자동 새로고침. 단, 메모리에만 있는 데이터(xlsx 집계 결과,
+     생성한 TC 초안)가 있으면 미루고 안내+수동 버튼을 보여준다. ---------- */
   var latestVersion = null;
+  var UPDATE_GUARD_KEY = 'jhp-qa-update-target';
   $('versionLabel').textContent = C.APP_VERSION;
   $('footerVersion').textContent = C.APP_VERSION;
+  function hasUnsavedMemoryData() { return !!workbook || lastTCs.length > 0; }
+  function saveNow() {
+    try {
+      var raw = JSON.stringify(state);
+      localStorage.setItem(KEY, raw);
+      return localStorage.getItem(KEY) === raw;
+    } catch (e) { return false; }
+  }
+  function reloadForUpdate() {
+    if (!saveNow()) {
+      $('updateStatus').textContent = '입력 저장에 실패해 자동 업데이트를 중단했습니다. 입력을 복사한 뒤 새로고침하세요.';
+      $('applyUpdateBtn').hidden = false;
+      return;
+    }
+    try { sessionStorage.setItem(UPDATE_GUARD_KEY, latestVersion || ''); } catch (e) {}
+    var url = new URL(window.location.href);
+    url.searchParams.set('v', latestVersion || '');
+    url.searchParams.set('t', String(Date.now()));
+    window.location.replace(url.toString());
+  }
   function checkUpdate(manual) {
     var status = $('updateStatus'), applyBtn = $('applyUpdateBtn');
     if (manual) status.textContent = '확인 중…';
@@ -494,10 +517,21 @@
       .then(function (data) {
         latestVersion = data && data.version ? String(data.version) : null;
         if (!latestVersion) throw new Error('version 없음');
-        if (C.compareVersions(latestVersion, C.APP_VERSION) > 0) {
-          status.textContent = '새 버전 ' + latestVersion + '가 있습니다';
+        var guard = null;
+        try { guard = sessionStorage.getItem(UPDATE_GUARD_KEY); } catch (e) {}
+        var decision = C.updateDecision({ current: C.APP_VERSION, latest: latestVersion,
+          hasUnsaved: hasUnsavedMemoryData(), guardTarget: guard });
+        if (decision === 'reload') {
+          status.textContent = '새 버전 ' + latestVersion + '로 업데이트합니다…';
+          reloadForUpdate();
+        } else if (decision === 'defer') {
+          status.textContent = '새 버전 ' + latestVersion + '가 있습니다. 복사 안 한 집계 결과/TC 초안이 있어 업데이트를 미룹니다. 마무리 후 [지금 업데이트]를 누르세요.';
+          applyBtn.hidden = false;
+        } else if (decision === 'guarded') {
+          status.textContent = '새 버전 ' + latestVersion + '가 있지만 새로고침 후에도 반영되지 않아 자동 반복을 중단했습니다. 잠시 뒤 [지금 업데이트]를 누르세요.';
           applyBtn.hidden = false;
         } else {
+          try { sessionStorage.removeItem(UPDATE_GUARD_KEY); } catch (e) {}
           applyBtn.hidden = true;
           if (manual) status.textContent = '최신 버전입니다';
         }
@@ -509,12 +543,11 @@
   }
   $('checkUpdateBtn').addEventListener('click', function () { checkUpdate(true); });
   $('applyUpdateBtn').addEventListener('click', function () {
-    var url = new URL(window.location.href);
-    url.searchParams.set('v', latestVersion || '');
-    url.searchParams.set('t', String(Date.now()));
-    window.location.replace(url.toString());
+    try { sessionStorage.removeItem(UPDATE_GUARD_KEY); } catch (e) {}
+    reloadForUpdate();
   });
   checkUpdate(false);
+  setInterval(function () { checkUpdate(false); }, 30 * 60 * 1000); // 30분 간격 자동 확인 (임의값)
 
   renderSheets();
   renderScopes();

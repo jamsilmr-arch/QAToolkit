@@ -6,7 +6,7 @@
   'use strict';
 
   /* 앱 버전 단일 출처: index.html 표시·app.js·version.json과 테스트로 일치 검증 */
-  var APP_VERSION = 'v1.2';
+  var APP_VERSION = 'v1.3';
 
   /* 버전 비교: 'v1.10' > 'v1.2' 처럼 숫자 단위로 비교. a<b=-1, 같음=0, a>b=1 */
   function compareVersions(a, b) {
@@ -20,6 +20,17 @@
       if (d !== 0) return d < 0 ? -1 : 1;
     }
     return 0;
+  }
+
+  /* 자동 업데이트 결정:
+     none=최신, reload=즉시 새로고침, defer=메모리에만 있는 데이터가 있어 미룸,
+     guarded=이미 같은 버전으로 새로고침했는데도 구버전이라 반복 방지 */
+  function updateDecision(opts) {
+    opts = opts || {};
+    if (!opts.latest || compareVersions(opts.latest, opts.current) <= 0) return 'none';
+    if (opts.guardTarget && compareVersions(opts.guardTarget, opts.latest) === 0) return 'guarded';
+    if (opts.hasUnsaved) return 'defer';
+    return 'reload';
   }
 
   /* ---------- TSV 파싱 (따옴표 안 줄바꿈/탭 처리) ---------- */
@@ -614,7 +625,7 @@
   }
 
   return {
-    APP_VERSION: APP_VERSION, compareVersions: compareVersions,
+    APP_VERSION: APP_VERSION, compareVersions: compareVersions, updateDecision: updateDecision,
     parseTSVRows: parseTSVRows, parseScopeTSV: parseScopeTSV, manualTotals: manualTotals,
     manualWarnings: manualWarnings, calcStats: calcStats, aggregate: aggregate, pct: pct,
     buildReport: buildReport, analyzeSheetGrid: analyzeSheetGrid, analyzeWorkbook: analyzeWorkbook,
