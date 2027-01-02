@@ -6,7 +6,7 @@
   'use strict';
 
   /* 앱 버전 단일 출처: index.html 표시·app.js·version.json과 테스트로 일치 검증 */
-  var APP_VERSION = 'v1.3';
+  var APP_VERSION = 'v1.4';
 
   /* 버전 비교: 'v1.10' > 'v1.2' 처럼 숫자 단위로 비교. a<b=-1, 같음=0, a>b=1 */
   function compareVersions(a, b) {
